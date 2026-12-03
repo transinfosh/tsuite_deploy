@@ -261,7 +261,8 @@ gh run watch --repo transinfosh/<repo> <run-id> --exit-status
 
 部署与升级先按[镜像来源契约](../shared/contracts/README.md#镜像来源)读取本次全部镜像，
 包括数据库、Redis、独立服务和临时备份工具。默认使用自建仓库和只读账号；部署前检查完整镜像清单，
-未同步版本先补齐再部署。构建工作流继续向 GHCR 发布，由后置 job 同步到自建仓库。
+构建工作流继续向 GHCR 发布，2.52 轮询同步到自建仓库。核对目标摘要后再部署，缺少版本时按
+[GHCR 镜像同步运维手册](https://github.com/transinfosh/tsuite/blob/main/docs/%E5%B9%B3%E5%8F%B0/Docker%E9%95%9C%E5%83%8F%E4%BB%93%E5%BA%93/GHCR%E9%95%9C%E5%83%8F%E5%90%8C%E6%AD%A5%E8%BF%90%E7%BB%B4%E6%89%8B%E5%86%8C.md) 检查或补传。
 
 AI 直接维护现场 Compose 时也执行该契约。保留项目名、volume、端口、Secret、网络与原版本；
 先备份原 Compose/`.env`，只变更镜像来源并核对源目标摘要。运行中的容器无需为了修改拉取地址而重建，

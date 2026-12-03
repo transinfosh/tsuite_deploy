@@ -18,7 +18,7 @@
 部署前确认以下条件：
 
 1. 用客户只读账号登录自建 Registry；密码由受限文件或 Vault 注入，不放在命令参数、Git 或 Compose 中；
-2. GitHub 构建与后置同步均成功，目标 manifest 可读取，复制版本与源 digest 相同；
+2. GitHub 构建并发布至 GHCR 后，等待 2.52 同步，确认目标 manifest 可读取且与源 digest 相同；
 3. 展开所有 Compose、环境变量与覆盖文件，检查本次全部镜像；缺少版本或发现其他仓库时先停止；
 4. 自建仓库域名加入 Docker daemon 和命令环境的 `NO_PROXY`，其余源码/包下载按需保留现有代理。
    已运行的 daemon 需要在维护窗口重启后加载代理环境；用 `docker info --format '{{.NoProxy}}'`

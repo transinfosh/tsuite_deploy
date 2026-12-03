@@ -234,9 +234,8 @@ Tag 后，由各仓库调用 `transinfosh/frappe_docker` 的共享工作流构�
 | `tbi-engine` | `registry.trinfo.net/transinfosh/tbi-engine:<tag>` |
 | `tai-auth` | `registry.trinfo.net/transinfosh/tai-auth:<tag>` |
 
-工作流使用 `type=gha,mode=max` 保存 BuildKit layer cache。GHCR 保留发布源，构建完成后由
-公共 `mirror-release-image.yml` 将版本和摘要同步到自建 Registry。部署必须等待同步 job 成功，
-并检查目标 manifest；不能仅凭 GHCR 构建成功开始升级。
+工作流使用 `type=gha,mode=max` 保存 BuildKit layer cache。GHCR 保留发布源，2.52 定时同步到自建
+Registry。部署前检查目标 manifest 和摘要；缺少版本时按 [GHCR 镜像同步运维手册](https://github.com/transinfosh/tsuite/blob/main/docs/%E5%B9%B3%E5%8F%B0/Docker%E9%95%9C%E5%83%8F%E4%BB%93%E5%BA%93/GHCR%E9%95%9C%E5%83%8F%E5%90%8C%E6%AD%A5%E8%BF%90%E7%BB%B4%E6%89%8B%E5%86%8C.md) 补传。
 
 ### 自建 Registry 拉取与代理
 
@@ -315,7 +314,7 @@ ansible-playbook playbooks/deploy-all.yml --vault-password-file ../.vault-pass
 1. 先发布 `frappe_docker` 的共享工作流，再把 `tai`、`tai_control` 的
    `publish-image.yml` 更新为固定的共享提交 SHA；不要引用可变分支。
 2. 配置并核验五个发布仓库都能读取统一的 `APP_SOURCE_TOKEN`，同时检查 GHCR 包权限和服务器
-   Vault 中的 `vault_registry_username`、`vault_registry_password`，并确认自动同步 job 成功。可以先手动运行一个发布仓库的
+   Vault 中的 `vault_registry_username`、`vault_registry_password`，并确认目标 Registry 可读取对应摘要。可以先手动运行一个发布仓库的
    `Publish GHCR image` workflow，使用临时演练标签验证权限；手动运行不会代替正式 Tag 发布。
 3. 为组合镜像中变更的依赖应用创建并推送各自的发布 Tag，然后将对应 Tag 和 40 位提交 SHA
    更新到 `tai` 或 `tai_control` 的发布工作流。基础镜像已经固定 `frappe_ext`；仅在更新基础镜像时
