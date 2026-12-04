@@ -19,7 +19,7 @@ Agent 应自行完成状态盘点、版本包含关系验证、构建跟踪、�
 1. 确认目标环境、站点、当前镜像、数据库模式和期望版本；
 2. 确认待发布代码已经提交并推送，目标 Tag 确实包含该提交；
 3. 确认共享组件使用最新的已发布不可变 Tag，不能使用分支、裸 SHA 或 `latest`；
-4. GitHub Actions 构建和推送镜像成功，并记录源码 commit、镜像 Tag 和 digest；
+4. GitHub Actions 构建并推送到 GHCR 后，记录源码 commit、镜像 Tag 和 digest。按[等待镜像同步后再部署](#等待镜像同步后再部署)验证目标库；
 5. 升级前在客户服务器本机生成并校验数据库、站点配置与附件备份。
 6. 目标镜像已经在客户服务器实际运行，必要的 `bench migrate` 已成功执行；
 7. HTTP、容器、队列、调度器和关键业务功能验证通过；
@@ -254,10 +254,39 @@ gh run list --repo transinfosh/<repo> --limit 10
 gh run watch --repo transinfosh/<repo> <run-id> --exit-status
 ```
 
-完成后记录 Actions 摘要中的源码 commit、版本和镜像 digest，并等待自建 Registry 同步 job 成功，核对部署地址的 manifest 和 digest 可读取。构建失败时
-修复根因并发布新 Tag，不复用失败或已发布的 Tag。
+构建成功后记录源码 commit、版本和 GHCR 的完整镜像摘要。若 Actions 摘要未提供 digest，用获准的
+GHCR 只读凭据查询精确标签。构建失败时修复根因并发布新 Tag。接下来由 AI 按下文等待镜像就绪。
 
 ### 6.4 部署镜像来源与已有 Compose
+
+#### 等待镜像同步后再部署
+
+2.52 每 5 分钟扫描 GHCR。等待时间取决于下一轮扫描、前序镜像排队、缺失层大小、传输速度和写入校验。
+大镜像可能超过 10 分钟。从 GHCR 发布成功起，由 AI 在同一任务内持续跟踪，以目标镜像验收为准。
+
+1. 展开目标 Compose 或 inventory，列出本次部署实际使用的全部镜像。对每个新发布的镜像记录
+   `registry.trinfo.net` 上的精确版本和 GHCR 源摘要。多平台镜像使用最外层清单索引的摘要。
+2. 用 Registry 只读账号立即检查目标地址。标签暂未出现时，每 30–60 秒重新查询一次。本次新发布镜像的
+   目标摘要与源摘要一致，且完整镜像清单通过部署检查后，即可进入备份、重建和迁移步骤。
+3. 如果目标尚未就绪，查看 2.52 的白名单、扫描时间和下载日志。确认当前版本仍在排队、下载或正常重试时，
+   继续等待并定期复查。若该包在发布后完成了一轮扫描，目标版本仍不可读，检查是否漏扫或存在同步错误。
+
+   ```bash
+   sudo systemctl is-active registry-ghcr-sync.service registry-ghcr-tunnel.service
+   sudo cat /var/lib/registry-ghcr-sync/status.json
+   sudo journalctl -u registry-ghcr-sync.service -n 100 --no-pager
+   ```
+
+4. 如果鉴权失败、目标摘要不同或同步停滞，暂停现场部署，记录镜像名、版本、期望摘要与当前状态，
+   按本节链接的 GHCR 镜像同步运维手册排查或补传精确版本。现场容器继续运行，直到镜像门禁通过。
+   禁止用 `latest`、其他版本或 GHCR 地址临时代替目标镜像。
+
+在 2.52 可用安装好的 `/usr/local/libexec/registry/crane digest` 查询目标标签的摘要。使用已授权的
+只读 Docker 登录配置，保留 `registry.trinfo.net` 的 `NO_PROXY` 设置。命令返回的摘要与 GHCR
+发布摘要比对；随后用 `tools/check-registry-images.py` 核对全部镜像的 manifest 均可读。
+状态文件中的成功扫描时间只用于定位进度，部署依据为实际目标镜像和摘要。
+
+#### 部署镜像清单
 
 部署与升级先按[镜像来源契约](../shared/contracts/README.md#镜像来源)读取本次全部镜像，
 包括数据库、Redis、独立服务和临时备份工具。默认使用自建仓库和只读账号；部署前检查完整镜像清单，

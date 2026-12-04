@@ -18,7 +18,8 @@
 部署前确认以下条件：
 
 1. 用客户只读账号登录自建 Registry；密码由受限文件或 Vault 注入，不放在命令参数、Git 或 Compose 中；
-2. GitHub 构建并发布至 GHCR 后，等待 2.52 同步，确认目标 manifest 可读取且与源 digest 相同；
+2. GitHub 发布至 GHCR 后，AI 按[等待镜像同步后再部署](../../docs/AI_AGENT_DEPLOYMENT_RUNBOOK.md#等待镜像同步后再部署)
+   持续检查目标版本。目标 manifest 可读取且与源 digest 一致后才进入现场变更；
 3. 展开所有 Compose、环境变量与覆盖文件，检查本次全部镜像；缺少版本或发现其他仓库时先停止；
 4. 自建仓库域名加入 Docker daemon 和命令环境的 `NO_PROXY`，其余源码/包下载按需保留现有代理。
    已运行的 daemon 需要在维护窗口重启后加载代理环境；用 `docker info --format '{{.NoProxy}}'`
@@ -32,7 +33,8 @@ sudo docker compose -f /现场/compose.yml config --images |
   sudo python3 tools/check-registry-images.py
 ```
 
-检查器只读取 manifest，不启动容器。多节点 `registry_images` 自动检查本次角色所需镜像。
+检查器确认目标 manifest 可读取。对本次新发布的镜像还须单独比对 GHCR 源 digest。
+多节点 `registry_images` 自动检查本次角色所需镜像。
 单机脚本生成数据库与 Redis 的自建地址覆盖，继续维护全部 Frappe 应用服务的统一镜像。
 Registry 不是自动回源缓存；缺失版本由运维补同步，不自动切换 GHCR。确需其他仓库时由操作者
 显式修改仓库和完整镜像引用，并记录原因。

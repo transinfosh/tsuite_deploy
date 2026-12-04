@@ -235,7 +235,8 @@ Tag 后，由各仓库调用 `transinfosh/frappe_docker` 的共享工作流构�
 | `tai-auth` | `registry.trinfo.net/transinfosh/tai-auth:<tag>` |
 
 工作流使用 `type=gha,mode=max` 保存 BuildKit layer cache。GHCR 保留发布源，2.52 定时同步到自建
-Registry。部署前检查目标 manifest 和摘要；缺少版本时按 [GHCR 镜像同步运维手册](https://github.com/transinfosh/tsuite/blob/main/docs/%E5%B9%B3%E5%8F%B0/Docker%E9%95%9C%E5%83%8F%E4%BB%93%E5%BA%93/GHCR%E9%95%9C%E5%83%8F%E5%90%8C%E6%AD%A5%E8%BF%90%E7%BB%B4%E6%89%8B%E5%86%8C.md) 补传。
+Registry。AI 按[等待镜像同步后再部署](docs/AI_AGENT_DEPLOYMENT_RUNBOOK.md#等待镜像同步后再部署)检查
+目标 manifest 和摘要；缺少版本时按 [GHCR 镜像同步运维手册](https://github.com/transinfosh/tsuite/blob/main/docs/%E5%B9%B3%E5%8F%B0/Docker%E9%95%9C%E5%83%8F%E4%BB%93%E5%BA%93/GHCR%E9%95%9C%E5%83%8F%E5%90%8C%E6%AD%A5%E8%BF%90%E7%BB%B4%E6%89%8B%E5%86%8C.md) 补传。
 
 ### 自建 Registry 拉取与代理
 
