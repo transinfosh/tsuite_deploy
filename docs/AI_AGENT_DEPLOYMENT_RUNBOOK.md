@@ -139,6 +139,62 @@ OpenSSH 会因私钥权限过宽而拒绝加载。
 
 2.183 当前为 Customer 0.0.67 / TBI 0.0.29，Engine 0.1.18 保持原容器。备份异地哈希与隔离恢复、migrate、8个应用容器、查询服务、48个真实图表查询、搜索分页和一次已归档真实问答验收通过。源码、固定摘要、镜像同步恢复及备份见[发布记录](releases/tai-customer-20261104-v0067-search.md)。
 
+### 内网 TAI/TBI 独立测试环境首次创建（2026-11-14）
+
+- 2.183 新增 `test.tai.trinfo.net` / Compose 项目 `frappe-test`，配置为
+  `/opt/tsuite-deploy/frappe-test/compose.yml`，HTTP 仅绑定 `127.0.0.1:8083`。
+- 首次创建版本 Customer 0.0.68 / TBI 0.0.30 / frappe_ext 0.0.15 / Frappe 16.53.0-ts.14，
+  Engine 0.1.18 为独立实例；全部镜像使用 Registry 固定 digest。测试升级不修改演示镜像锁。
+- 演示数据复制至 2.185 的独立数据库 `tai_test`，owner `tai_test_app`；Redis、sites volume、
+  Engine Token 与 Gateway 签名均隔离。测试 Gateway 连接 `XuzhouHDL`、`AmborTest` 按用户要求关闭，
+  演示站点对应连接保持启用。测试站点 scheduler、邮件和企业微信等对外动作默认关闭。
+- DNS 使用用户配置的 `*.tai.trinfo.net`，FRP 和 Caddy 精确匹配测试域名，证书单独申请。
+  新隧道为 `tai-test-frpc.service`，演示隧道没有重启。
+- 备份、迁移、登录、资源、独立查询及 Engine、队列、原演示容器保持不变等证据见
+  [测试环境部署记录](releases/tai-test-20261114-v0068.md)。没有执行真实收费模型问答；
+  原站已有停用 Dataset 保持停用，测试验收没有自动修改业务 SQL。
+- 测试日常运维只使用专用 inventory 与 `frappe-test` Compose，不能直接复用写死
+  `frappe-customer` 的原 customer playbook；首次复制脚本拒绝覆盖已有同名数据库。
+
+### 内网 TAI/TBI 测试环境性能版本升级（2026-11-14）
+
+- 测试站点当前为 Customer 0.0.69 / TBI 0.0.31 / Engine 0.1.19，包含前端异步加载与刷新保留结果、
+  Engine 实例池与连接复用改进；框架及共享组件版本沿用首次创建版本。仅升级 `frappe-test`，演示容器保持不变。
+- 应用与 Engine 经 GitHub Actions 构建并同步至自建 Registry，以 digest 锁定；测试库停写备份已异机校验，
+  在临时 PG18 数据库完成恢复核对后迁移。11 个服务、26 条查询路由、三类 RQ 队列、公网登录与查询通过。
+- Playwright 验证 28 次真实看板查询全部成功，刷新时保留已有图表；真实问答成功且会话已归档。
+  首次加载三次采样中位数由 3764 ms 到 4030 ms，线上首次加载仍约 4 秒，不能据此宣称稳定提速。
+- 测试资源上限保持 Engine 1 个 worker、2 个查询线程、8 个在途请求、默认池大小 2；
+  两个 Gateway 连接继续停用，邮件与计划任务继续暂停，原有停用 Dataset 未启用。
+- 当前镜像摘要、源码、备份、回退点、镜像同步恢复及验收证据见
+  [测试环境升级记录](releases/tai-test-20261114-v0069.md)。临时下载代理隧道已关闭。
+
+### 内网 TAI/TBI 测试站点功能版本升级（2026-11-16）
+
+- 测试站点 `test.tai.trinfo.net` 当前为 Customer 0.0.70 / TBI 0.0.32，包含批量元数据优化、
+  图表设置与配色编辑、显式交互匹配及真实 Engine 图表链路相关改动。
+- 发布流水线和自建 Registry 同步最终成功，应用镜像固定为
+  `sha256:5065f6ffed4cf6bbe6cf5861f1055e3547b3c556137f30930a6d030a4c2eb0b1`。
+  Engine 为 0.1.19，测试资源上限、独立数据库和出站动作限制沿用既有配置。
+- 停写备份、异机 SHA-256、隔离数据库恢复、迁移、11 个服务、26 条查询路由、三类队列、
+  公网登录与资源、七图并发查询、真实浏览器页面及一次简短真实问答通过。演示 12 个容器状态比对一致。
+- 镜像同步补齐、备份、实际验证范围及回退点见
+  [本次发布记录](releases/tai-test-20261116-v0070.md)。P1 停用 Dataset 和 102 空图表限制仍按原状态记录。
+
+### 内网 TAI/TBI 正式站点对齐测试版本（2026-11-18）
+
+- 正式站点 tai.trinfo.net 当前为 Customer 0.0.70 / TBI 0.0.32 / frappe_ext 0.0.15 / Engine 0.1.19，
+  固定镜像与 test.tai.trinfo.net 一致。临时补丁已确认纳入目标源码并撤回，迁移、异机备份与隔离恢复通过。
+- 正式业务记录数量核对通过，维护模式 0、调度器启用，三类队列、26 条查询路由、公网登录、
+  AHRD 七图及 XuzhouHDL Gateway 三轮并发、浏览器 BI/AI 页面和一次真实问答通过。
+- AmborTest 远端 SQL Server 拒绝 biread 登录，旧 0.0.67 镜像的最小查询同样失败，尚需维护数据源认证。
+  P1 既有停用 Dataset 和 102 无启用图表的限制继续存在。测试项目容器身份核对一致。
+- 固定版本、恢复点和实际验证范围见[本次发布记录](releases/tai-customer-20261118-v0070.md)。
+
+### tai.trinfo.net 时差检测临时接口（2026-11-18）
+
+用户要求仅临时补齐Gateway v0.3.12配套接口；正式镜像仍为Customer 0.0.70 / TBI 0.0.32 / Engine 0.1.19，没有重建或重启容器。新增单个时差检测模块及接口错误中文翻译，真实AH-IT-02自动上报已验证正常。该新增模块不在通用patch.py第一版修改既有文件的范围内，台账位于 `/opt/tsuite-deploy/patches/frappe-customer/additions/tbi-clock-api-20261118/`；旧标准补丁列表不显示它。后续正式升级必须额外检查该台账，证明目标TBI包含 `1c1349265a43da8858a0e933e025cc05cb0b55a3`，再安排专用撤回。备份、验证及命令见[临时接口记录](releases/tai-customer-20261118-clock-api-overlay.md)。
+
 ## 3. 不可违反的边界
 
 - 不在 Git、聊天、命令参数或普通日志中写入 OAuth Secret、FRP Token、Registry 密码、GHCR Token、Vault 密码、
