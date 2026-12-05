@@ -39,6 +39,10 @@ fi
 [[ -f "$temporary_script" ]] || die "下载的源码归档不包含单机部署脚本"
 
 bash -n "$temporary_script" || die "下载的部署脚本未通过 Bash 语法检查"
+cleanup_tool="${temporary_script%/single-node/deploy.sh}/tools/prune-old-images.py"
+if [[ -f "$cleanup_tool" ]]; then
+	install -D -m 0755 "$cleanup_tool" "$INSTALL_PATH.prune-old-images.py"
+fi
 install -D -m 0755 "$temporary_script" "$INSTALL_PATH"
 
 if [[ "$INSTALL_PATH" == "$DEFAULT_INSTALL_PATH" && -e "$LEGACY_INSTALL_PATH" ]]; then

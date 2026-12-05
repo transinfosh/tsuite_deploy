@@ -11,6 +11,7 @@ python3 -m py_compile \
 	"$repo_root/patch-deploy/remote.py"
 python3 -m unittest discover -s "$repo_root/tests" -p 'test_tbi_query_config.py'
 python3 -m unittest discover -s "$repo_root/tests" -p 'test_registry_images.py'
+python3 -m unittest discover -s "$repo_root/tests" -p 'test_prune_old_images.py'
 python3 -m unittest discover -s "$repo_root/patch-deploy/tests" -p 'test_*.py'
 "$repo_root/tests/test_single_node_adopt.sh"
 "$repo_root/single-node/deploy.sh" --help | grep -q -- "--dry-run"
@@ -773,3 +774,44 @@ docker() {
 load_dependency_images
 [[ "$REDIS_IMAGE" == registry.trinfo.net/library/redis@sha256:bb2e2e3ac0c7295b6f3b1b7ee5438f7320c74483cba1cb195f3fd43dad38de67 ]]
 unset -f docker
+
+# Exercise the installed script's companion tool and rollback snapshot with a fake Docker.
+(
+	installed="$fixture_dir/tsuite-deploy"
+	sed '$d' "$repo_root/single-node/deploy.sh" >"$installed"
+	# shellcheck disable=SC1090
+	source "$installed"
+	export DEPLOY_DIR="$fixture_dir/installed"
+	mkdir -p "$DEPLOY_DIR"
+	EXPECTED_IMAGE="sha256:$(printf '%064d' 1)"
+	export EXPECTED_IMAGE
+	export CLEANUP_CALLS="$fixture_dir/cleanup-calls"
+	# shellcheck disable=SC2016
+	printf '%s\n' '#!/usr/bin/env bash' 'printf "%s\n" "$*" >>"$CLEANUP_CALLS"' \
+		'if [[ "$1" == "--apply" ]]; then exit 1; fi' >"$installed.prune-old-images.py"
+	chmod 0755 "$installed.prune-old-images.py"
+	# shellcheck disable=SC2317
+	docker() {
+		case "$*" in
+			"ps -aq --filter label=com.docker.compose.project=frappe") printf 'backend\nredis\n' ;;
+			"container inspect --format {{.Image}} backend redis")
+				printf '%s\n' "$EXPECTED_IMAGE" "$EXPECTED_IMAGE" ;;
+			*) return 1 ;;
+		esac
+	}
+	export EXISTING_DEPLOYMENT=true
+	capture_rollback_images
+	create_upgrade_snapshot
+	[[ "$(cat "$ROLLBACK_DIR/image-ids.txt")" == "$EXPECTED_IMAGE" ]]
+	prune_old_images 2>"$fixture_dir/cleanup-warning"
+	grep -Fq 'Post-deployment image cleanup did not complete' "$fixture_dir/cleanup-warning"
+	diff -u <(printf '%s --prune-builder --keep-from-file %s\n' \
+		--dry-run "$ROLLBACK_DIR/image-ids.txt" --apply "$ROLLBACK_DIR/image-ids.txt") "$CLEANUP_CALLS"
+	export DRY_RUN=true
+	prune_old_images
+	[[ "$(wc -l <"$CLEANUP_CALLS")" -eq 2 ]]
+	export DRY_RUN=false EXISTING_DEPLOYMENT=false
+	prune_old_images 2>/dev/null
+	diff -u <(printf '%s\n' '--dry-run --prune-builder' '--apply --prune-builder') \
+		<(tail -2 "$CLEANUP_CALLS")
+)

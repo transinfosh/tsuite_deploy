@@ -23,7 +23,8 @@ Agent 应自行完成状态盘点、版本包含关系验证、构建跟踪、�
 5. 升级前在客户服务器本机生成并校验数据库、站点配置与附件备份。
 6. 目标镜像已经在客户服务器实际运行，必要的 `bench migrate` 已成功执行；
 7. HTTP、容器、队列、调度器和关键业务功能验证通过；
-8. 记录部署结果并关闭临时支持会话。
+8. 按[验收后镜像清理](#验收后镜像清理)复核本机保留清单，清理旧镜像和构建缓存，记录清理结果和磁盘余量；
+9. 记录部署结果并关闭临时支持会话。
 
 只完成构建、只修改 inventory、只执行 `docker pull` 或只看到容器处于 running，都不能宣布部署完成。
 
@@ -459,6 +460,34 @@ sudo docker compose -f compose.generated.yaml exec -T backend \
 
 ## 10. 结束会话与交付记录
 
+### 验收后镜像清理
+
+升级前，在每台目标 Docker 宿主机上记录本次升级涉及的各 Compose project 容器的实际镜像 ID。
+用 `docker ps -aq --filter "label=com.docker.compose.project=$project"` 列出对应容器，再用
+`docker container inspect --format '{{.Image}}' <容器ID>...` 记录镜像 ID，每行一个。保存到本机
+此次回退记录。固定的 Tag 或 RepoDigest 也可作为显式保留引用。同一宿主机升级多个项目时合并本次各项目的旧镜像。
+
+单机脚本保存清单到 `rollback/<UTC时间>/image-ids.txt`。脚本验证 HTTP 并写入部署状态后，
+自动预演再执行清理。预演失败、既有部署无法读取回退清单或清理执行失败时给出警告，
+部署结果仍以部署本身为准。仍需完成第 8.3 节的业务验收，并查阅脚本的清理记录。
+
+使用现场 Compose 或 Ansible 部署时，现场验收通过后，在各目标 Docker 宿主机上使用同一版本仓库中的
+[`tools/prune-old-images.py`](../tools/prune-old-images.py)：
+
+```bash
+sudo python3 tools/prune-old-images.py --dry-run --keep-from-file "$rollback_image_file" --prune-builder
+# 复核 KEEP 和 REMOVE 后，再执行：
+sudo python3 tools/prune-old-images.py --apply --keep-from-file "$rollback_image_file" --prune-builder
+```
+
+首次全新安装没有上一版时，省略 `--keep-from-file`。默认有任一回退引用未匹配即停止清理，
+此时应先核对升级前清单。工具保留全机运行中容器和其他仍存在的容器引用的镜像，以及本次指定的上一版
+回退镜像。其余未引用本地镜像按 ID 删除，Docker 报多标签或其他冲突的镜像保留并记录异常。
+需要释放一次性容器引用时，可在预演和执行时都加 `--remove-exited-configurator <project>`，仅处理指定项目
+退出码为 0 的已退出 configurator。清理禁止删除数据卷或备份。保存清理输出及前后 `df -h /` 的可用空间。
+
+### 关闭会话与记录
+
 部署验证完成后，在支持管理页点击红色“关闭会话”并确认。普通关闭会先通过客户通道确认清理任务已经
 调度，之后才撤销堡垒机连接并删除控制机的会话私钥；若撤销失败，控制机会持久化清理确认并可在客户
 隧道消失后继续重试。普通“关闭”按钮
@@ -482,6 +511,7 @@ tsuite_deploy commit/ref：
 migrate 结果：
 健康检查结果：
 回退点：
+镜像清理结果、保留的回退镜像及清理前后磁盘余量：
 执行人和完成时间：
 ```
 
@@ -495,11 +525,15 @@ migrate 结果：
 cd /srv/tsuite-deploy/repositories/tsuite_deploy/multi-node/ansible
 ansible-playbook -i inventories/<inventory>/hosts.yml playbooks/preflight.yml \
   --vault-password-file <受限Vault密码文件>
+# deploy-all 前从各目标 Docker 宿主机记录本次升级前的镜像 ID。
 ansible-playbook -i inventories/<inventory>/hosts.yml playbooks/deploy-all.yml \
   --vault-password-file <受限Vault密码文件>
 ansible-playbook -i inventories/<inventory>/hosts.yml playbooks/verify.yml \
   --vault-password-file <受限Vault密码文件>
 ```
+
+完成 verify 和现场验收后，在各目标 Docker 宿主机上按[验收后镜像清理](#验收后镜像清理)先预演再执行，
+使用该宿主机的回退清单，记录清理前后的磁盘余量。
 
 实际 inventory 和加密 Vault 保存在控制机，不从聊天重建。修改 inventory 前先备份加密文件，验证时避免
 任何 `--diff` 或高 verbosity 输出 Secret。正式环境应使用 digest 锁定；内部演示允许 Tag 的配置不能复制到生产。

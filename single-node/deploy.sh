@@ -33,6 +33,7 @@ TARGET_DEPLOY_DIR=""
 EXISTING_DEPLOYMENT=false
 PREVIOUS_IMAGE=""
 PREVIOUS_FRAPPE_DOCKER_COMMIT=""
+ROLLBACK_IMAGE_IDS=()
 ROLLBACK_DIR=""
 DB_PASSWORD_CHANGED=false
 SITE_NAME=""
@@ -939,6 +940,31 @@ backup_postgres_with_compatible_client() {
 		'
 }
 
+capture_rollback_images() {
+	"$DRY_RUN" && return 0
+	"$EXISTING_DEPLOYMENT" || return 0
+
+	local containers images image_id
+	local -a container_ids
+	if containers="$(docker ps -aq --filter 'label=com.docker.compose.project=frappe')" &&
+		[[ -n "$containers" ]]; then
+		mapfile -t container_ids <<<"$containers"
+		if images="$(docker container inspect --format '{{.Image}}' "${container_ids[@]}" | sort -u)" &&
+			[[ -n "$images" ]]; then
+			while read -r image_id; do
+				if [[ ! "$image_id" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+					ROLLBACK_IMAGE_IDS=()
+					break
+				fi
+				ROLLBACK_IMAGE_IDS+=("$image_id")
+			done <<<"$images"
+		fi
+	fi
+	if ((${#ROLLBACK_IMAGE_IDS[@]} == 0)); then
+		warn "Could not capture the previous deployment's image IDs. Post-deployment cleanup will be skipped."
+	fi
+}
+
 create_upgrade_snapshot() {
 	"$DRY_RUN" && return 0
 	"$EXISTING_DEPLOYMENT" || return 0
@@ -953,6 +979,9 @@ create_upgrade_snapshot() {
 	done
 	printf '%s\n' "$PREVIOUS_FRAPPE_DOCKER_COMMIT" >"$ROLLBACK_DIR/frappe_docker.commit"
 	chmod 600 "$ROLLBACK_DIR/frappe_docker.commit"
+	if ((${#ROLLBACK_IMAGE_IDS[@]})); then
+		printf '%s\n' "${ROLLBACK_IMAGE_IDS[@]}" >"$ROLLBACK_DIR/image-ids.txt"
+	fi
 }
 
 download_frappe_docker() {
@@ -1472,6 +1501,34 @@ verify_deployment() {
 	return 1
 }
 
+prune_old_images() {
+	"$DRY_RUN" && return 0
+	if "$EXISTING_DEPLOYMENT" && ((${#ROLLBACK_IMAGE_IDS[@]} == 0)); then
+		return 0
+	fi
+
+	local deploy_script tool
+	local -a args=(--prune-builder)
+	if ! deploy_script="$(realpath "${BASH_SOURCE[0]}")"; then
+		warn "Could not locate the image cleanup tool."
+		return 0
+	fi
+	tool="$deploy_script.prune-old-images.py"
+	if [[ ! -x "$tool" ]]; then
+		tool="${deploy_script%/*}/../tools/prune-old-images.py"
+	fi
+	if [[ ! -x "$tool" ]]; then
+		warn "Image cleanup tool is unavailable."
+		return 0
+	fi
+	if "$EXISTING_DEPLOYMENT"; then
+		args+=(--keep-from-file "$ROLLBACK_DIR/image-ids.txt")
+	fi
+	if ! "$tool" --dry-run "${args[@]}" || ! "$tool" --apply "${args[@]}"; then
+		warn "Post-deployment image cleanup did not complete. Review the cleanup output."
+	fi
+}
+
 print_result() {
 	printf '\n\033[1;32m部署完成\033[0m\n'
 	printf '站点: %s\n' "$SITE_NAME"
@@ -1523,6 +1580,7 @@ main() {
 	install_base_packages
 	install_docker
 	load_dependency_images
+	capture_rollback_images
 	backup_existing_site
 	create_upgrade_snapshot
 	apply_docker_proxy
@@ -1537,6 +1595,7 @@ main() {
 	install_or_upgrade_site
 	verify_deployment
 	write_state
+	prune_old_images
 	print_result
 }
 
