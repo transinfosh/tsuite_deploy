@@ -322,20 +322,22 @@ ansible-playbook playbooks/deploy-all.yml --vault-password-file ../.vault-pass
 以下示例使用预发布 Tag `v0.1.0-internal-demo.1`。开始前应确认所有待发布改动已经提交并推送，
 尤其是 `tai`、`tbi` 和 `tai-service` 的跨应用接口改动；不要给仍有未提交改动的旧 commit 打 Tag。
 
-1. 先发布 `frappe_docker` 的共享工作流，再把 `tai`、`tai_control` 的
-   `publish-image.yml` 更新为固定的共享提交 SHA；不要引用可变分支。
-2. 配置并核验五个发布仓库都能读取统一的 `APP_SOURCE_TOKEN`，同时检查 GHCR 包权限和服务器
-   Vault 中的 `vault_registry_username`、`vault_registry_password`，并确认目标 Registry 可读取对应摘要。可以先手动运行一个发布仓库的
-   `Publish GHCR image` workflow，使用临时演练标签验证权限；手动运行不会代替正式 Tag 发布。
-3. 为组合镜像中变更的依赖应用创建并推送各自的发布 Tag，然后将对应 Tag 和 40 位提交 SHA
-   更新到 `tai` 或 `tai_control` 的发布工作流。基础镜像已经固定 `frappe_ext`；仅在更新基础镜像时
-   才需要先发布新的 `tsuite-base`。
-4. 在 `tai`、`tai_control` 的目标 commit 上创建并推送各自与 `__version__` 匹配的 Tag，触发两个
-   聚合镜像；独立服务仍按原流程发布。全部相关镜像构建成功后，再进入部署阶段。
-5. 确认自建 Registry 中存在以下五个不可变镜像，并记录构建对应的 commit：
+1. 框架有更新时，更新 `tsuite` 仓库的 `release/tsuite-framework.json`，合并后运行
+   `Publish tsuite-framework`；没有框架改动时沿用现有 `tsuite-framework`。`frappe_ext` 发布
+   不再自动构建框架镜像。
+2. 应用发版后更新 `release/tsuite-apps.json` 的版本号、Tag 和提交，合并后运行
+   `Publish tsuite-apps`。步骤和失败处理见 tsuite 仓库的
+   [镜像发布](https://github.com/transinfosh/tsuite/blob/main/docs/%E5%B9%B3%E5%8F%B0/Docker%E9%95%9C%E5%83%8F%E4%BB%93%E5%BA%93/%E9%95%9C%E5%83%8F%E5%8F%91%E5%B8%83.md)。
+3. 确认 `tsuite` 仓库配置了仓库级 `APP_SOURCE_TOKEN`，并检查 GHCR 包权限和现场 Vault 中的
+   `vault_registry_username`、`vault_registry_password`。可以先手动运行一次应用构建，用临时
+   演练版本验证权限；手动运行不会代替正式版本发布。
+4. 独立服务（`tai-service`、`tbi-engine`、`tai-auth`）仍按原流程发布。全部相关镜像构建成功后，
+   等待 2.52 同步完成并记录 `tsuite-apps` 摘要，再进入部署阶段。
+5. 确认自建 Registry 中存在以下不可变镜像，并记录构建对应的 commit：
 
    ```text
-   registry.trinfo.net/transinfosh/tai-customer:0.1.0-internal-demo.1
+   registry.trinfo.net/transinfosh/tsuite-apps:0.0.93
+   registry.trinfo.net/transinfosh/tsuite-framework:16.62.0-ts.3-ext-0.0.23
    registry.trinfo.net/transinfosh/tai-control:0.1.0-internal-demo.1
    registry.trinfo.net/transinfosh/tai-service:v0.1.0-internal-demo.1
    registry.trinfo.net/transinfosh/tbi-engine:v0.1.0-internal-demo.1
