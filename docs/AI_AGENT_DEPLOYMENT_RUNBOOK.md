@@ -187,6 +187,16 @@ OpenSSH 会因私钥权限过宽而拒绝加载。
 - 镜像同步补齐、备份、实际验证范围及回退点见
   [本次发布记录](releases/tai-test-20261116-v0070.md)。P1 停用 Dataset 和 102 空图表限制仍按原状态记录。
 
+### 内网 TAI/TBI 测试站插件版本管理升级（2026-12-07）
+
+- `test.tai.trinfo.net` 已升级至 Customer 0.0.92、tBI 0.0.49、Agno 0.1.7，继续使用独立的
+  `frappe-test` 和 `frappe-test-agno` 项目。Engine 0.1.21 与 Redis 8.6.7 保持原容器。
+  `deployment.json` 已同步实际 Agno 镜像。正式站项目及其 Engine 容器身份核对一致。
+- 停写后的两库归档已在 2.185 隔离恢复，异机备份完成 SHA-256 核对。迁移后维护模式恢复为 0，
+  调度保持暂停、邮件保持静默。11 个服务、26 条查询路由、公网登录与 Agno 插件读取均通过。
+- 固定镜像摘要、备份与回退点、Registry 补同步和验收范围见
+  [本次发布记录](releases/tai-test-20261207-v0092.md)。
+
 ### 内网 TAI/TBI 正式站点对齐测试版本（2026-11-18）
 
 - 正式站点 tai.trinfo.net 当前为 Customer 0.0.70 / TBI 0.0.32 / frappe_ext 0.0.15 / Engine 0.1.19，
