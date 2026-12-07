@@ -302,8 +302,22 @@ git ls-remote --exit-code --tags origin refs/tags/<发布Tag>
 
 ### 6.3 触发并跟踪构建
 
-业务 Frappe 聚合镜像由业务仓库的发布 Tag 触发；本仓库的 `build-images.yml` 只构建其声明支持的
-独立 Python 服务。使用 GitHub CLI 时必须指定仓库并持续跟踪：
+Frappe 业务镜像由 `transinfosh/tsuite` 统一构建：`tsuite-framework` 是框架层，`tsuite-apps` 是
+应用层。两者都由 `release/*.json` 清单锁定不可变 Tag 和提交，清单改动走 PR，再从 `main` 触发：
+
+```bash
+gh workflow run publish-tsuite-framework.yml --repo transinfosh/tsuite --ref main
+gh workflow run publish-tsuite-apps.yml --repo transinfosh/tsuite --ref main
+gh run list --repo transinfosh/tsuite --limit 10
+gh run watch --repo transinfosh/tsuite <run-id> --exit-status
+```
+
+应用仓库打 Tag 不再自动构建业务镜像；`frappe_ext` 发布也不再自动构建框架镜像。发布步骤、失败
+处理和切换清单见
+[镜像发布](https://github.com/transinfosh/tsuite/blob/main/docs/%E5%B9%B3%E5%8F%B0/Docker%E9%95%9C%E5%83%8F%E4%BB%93%E5%BA%93/%E9%95%9C%E5%83%8F%E5%8F%91%E5%B8%83.md)。
+
+独立 Python 服务（`tai-service`、`tbi-engine`、`tai-auth`）仍由本仓库 `.github/workflows/build-images.yml`
+构建。使用 GitHub CLI 时必须指定仓库并持续跟踪：
 
 ```bash
 gh workflow list --repo transinfosh/<repo>

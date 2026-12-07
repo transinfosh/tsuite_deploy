@@ -224,9 +224,19 @@ pgvector，并只允许 inventory 配置的应用节点通过 SCRAM 认证访问
 
 ### GHCR 镜像发布
 
-三节点部署默认不再在目标服务器构建 Node 资产或 Docker 镜像。Frappe 应用仓库推送 `v*`
-Tag 后，由各仓库调用 `transinfosh/frappe_docker` 的共享工作流构建并发布到 GHCR；本仓库
-`.github/workflows/build-images.yml` 仅保留独立 Python 服务的构建：
+三节点部署默认不再在目标服务器构建 Node 资产或 Docker 镜像。Frappe 业务镜像由
+`transinfosh/tsuite` 统一构建，清单锁定不可变 Tag 和提交：
+
+| 镜像 | 清单 | 内容 |
+| --- | --- | --- |
+| `tsuite-framework` | `release/tsuite-framework.json` | `frappe`（tsuite fork）+ `frappe_ext` |
+| `tsuite-apps` | `release/tsuite-apps.json` | 业务应用和共享前端包 |
+
+应用仓库打 Tag 后，更新 tsuite 清单并通过 PR 合并，再从 `main` 手动触发构建；`frappe_ext` 发布
+同样不再自动构建框架镜像。完整步骤和失败处理见
+[镜像发布](https://github.com/transinfosh/tsuite/blob/main/docs/%E5%B9%B3%E5%8F%B0/Docker%E9%95%9C%E5%83%8F%E4%BB%93%E5%BA%93/%E9%95%9C%E5%83%8F%E5%8F%91%E5%B8%83.md)。
+
+本仓库 `.github/workflows/build-images.yml` 只构建独立 Python 服务：
 
 | Tag 所在仓库 | 发布镜像 |
 | --- | --- |
