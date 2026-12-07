@@ -303,10 +303,10 @@ ansible-playbook -i inventories/ruisu-customer/hosts.yml playbooks/customer.yml 
 4. 如果标准 GitHub Runner 的磁盘不足，在仓库变量 `TAI_BUILD_RUNNER` 中填写大磁盘或
    self-hosted runner 标签。
 
-`tai` 与 `tai_control` 是聚合镜像；其 Frappe 应用和共享包版本均由各自仓库的发布工作流
-以 Tag 与提交 SHA 双重锁定。调整组合依赖时，先更新并提交调用方工作流，再创建新的业务发布 Tag。
+Frappe 业务镜像由 `tsuite-apps` 统一发布，清单锁定应用 Tag 与提交；`tai-control` 仍是独立镜像。
+调整组合依赖时，先更新 tsuite 清单并完成构建，再更新 inventory。
 
-镜像构建完成后，把 inventory 的 `deployment_image_tag` 改为同一个 Tag，再执行部署：
+镜像构建并同步完成后，把 inventory 的 `customer_frappe_image` 改为 `tsuite-apps` 的摘要，再执行部署：
 
 ```bash
 cd multi-node/ansible
@@ -324,7 +324,7 @@ ansible-playbook playbooks/deploy-all.yml --vault-password-file ../.vault-pass
 
 1. 框架有更新时，更新 `tsuite` 仓库的 `release/tsuite-framework.json`，合并后运行
    `Publish tsuite-framework`；没有框架改动时沿用现有 `tsuite-framework`。`frappe_ext` 发布
-   不再自动构建框架镜像。
+   不再自动构建框架镜像。等框架构建和同步完成、记录 digest 后再执行第 2 步。
 2. 应用发版后更新 `release/tsuite-apps.json` 的版本号、Tag 和提交，合并后运行
    `Publish tsuite-apps`。步骤和失败处理见 tsuite 仓库的
    [镜像发布](https://github.com/transinfosh/tsuite/blob/main/docs/%E5%B9%B3%E5%8F%B0/Docker%E9%95%9C%E5%83%8F%E4%BB%93%E5%BA%93/%E9%95%9C%E5%83%8F%E5%8F%91%E5%B8%83.md)。
@@ -344,9 +344,10 @@ ansible-playbook playbooks/deploy-all.yml --vault-password-file ../.vault-pass
    registry.trinfo.net/transinfosh/tai-auth:v0.1.0-internal-demo.1
    ```
 
-6. 把 inventory 中的 `customer_image_tag`、`control_image_tag` 更新为对应的 Docker 镜像版本
-   （不带 `v`）；独立服务的镜像 Tag 仍按其各自发布流程设置。然后先执行 `preflight.yml`，通过后
-   执行 `deploy-all.yml` 和 `verify.yml`：
+6. 把 inventory 中的 `customer_frappe_image` 更新为 `tsuite-apps@<digest>`，`customer_image_tag`
+   填清单内的 tai 应用版本（如 `0.0.92`）；`control_frappe_image` 仍指向 `tai-control`，现场
+   `host_vars` 里固定镜像的覆盖项要一并更新。独立服务的 `deployment_image_tag` 仍按其各自发布
+   流程设置。然后先执行 `preflight.yml`，通过后执行 `deploy-all.yml` 和 `verify.yml`：
 
    ```bash
    cd multi-node/ansible
