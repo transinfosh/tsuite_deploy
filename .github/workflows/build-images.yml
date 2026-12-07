@@ -20,10 +20,6 @@ on:
       APP_SOURCE_TOKEN:
         description: Token with read access to the private source repositories
         required: true
-      REGISTRY_USERNAME:
-        required: false
-      REGISTRY_PASSWORD:
-        required: false
   workflow_dispatch:
     inputs:
       target:
