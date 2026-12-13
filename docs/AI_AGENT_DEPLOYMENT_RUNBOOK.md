@@ -94,6 +94,7 @@ OpenSSH 会因私钥权限过宽而拒绝加载。
 ### 内网 Project Management 现场补充（2026-10-10）
 
 - `adam@192.168.2.50` 的实际运行站点为 `portal.trinfo.net`，Compose project 为 `frappe`，配置位于 `/home/adam/gitops/frappe-compose.yml`，sites volume 为 `frappe_docker_sites`。
+- 2026-12-13 升级到 `tsuite-internal 0.0.31@sha256:f3d38153…`（框架 `16.65.0-ts.5-ext-0.0.24`、Frappe 16.65.0、frappe_ext 0.0.24、helpdesk 16.3.0），记录见[门户升级记录](releases/portal-20261213-v0031.md)。
 - 盘点时应用镜像为 `ghcr.io/transinfosh/project_management:0.0.19`；`/opt/tsuie-deploy/deployment.state` 仍记录旧站点 `office.trinfo.net` 和 0.0.3，不能作为该节点的升级输入，也不要在此次升级中接管或重建部署。
 - 该节点升级沿用现场 Compose，先停止入口和后台写入，在本机备份数据库、站点文件与 Compose 并校验 SHA-256，再更新应用镜像、迁移并验证。
 - 控制机通过其独立 identity `~/.ssh/tsuite_deploy_ed25519` 连接该内网节点，无需临时支持隧道。
